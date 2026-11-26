@@ -24,6 +24,10 @@ def connect_gps(port, baud=115200):
             return None
 
         return gps
+    except ModuleNotFoundError as e:
+        # pymavlink needs pyserial for COM ports but doesn't install it
+        print(f"Failed to connect to GPS: {e}. Run: pip install -r requirements.txt")
+        return None
     except (OSError, ValueError) as e:
         print(f"Failed to connect to GPS: {e}")
         _close_quietly(gps)

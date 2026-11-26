@@ -106,6 +106,17 @@ class ConnectGPSErrorPoints(unittest.TestCase):
 
         self.assertIsNone(result)
 
+    # ERROR POINT: pyserial isn't installed. pymavlink needs it for COM
+    # ports and raises ModuleNotFoundError; say how to fix it instead of
+    # crashing.
+    def test_missing_pyserial_returns_none_with_fix(self, mavlink_connection):
+        mavlink_connection.side_effect = ModuleNotFoundError("No module named 'serial'")
+
+        result, printed = self.call_quietly("COM3")
+
+        self.assertIsNone(result)
+        self.assertIn("pip install -r requirements.txt", printed)
+
     def test_success_does_not_close_the_port(self, mavlink_connection):
         gps = Mock()
         gps.wait_heartbeat.return_value = object()
