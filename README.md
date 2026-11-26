@@ -46,6 +46,18 @@ save_launch_position(origin, path): Records the launch (origin) coordinates in l
 main(): Ties it together. Connects to the GPS, sets the origin, then loops forever reading your location, checking should_save(), and saving when you've moved far enough.
 
 
+Running:
+
+Install the dependencies (pymavlink and pyserial), then start the logger with the Cube's port (check Device Manager for the COM number):
+
+    pip install -r requirements.txt
+    python main.py --port COM3
+
+It waits for a GPS fix, saves the launch position to launch_position.txt, then adds a row to locations.txt every 100 feet. The status line always shows your exact current coordinates. If the USB cable comes loose it reconnects by itself. If locations.txt is open in another program (like Excel), it says so and retries the save. Press Ctrl+C to stop.
+
+Options: --baud 57600, --out myflight.txt, --launch-file mylaunch.txt, --threshold 10 (meters between saves).
+
+
 Testing:
 
 Run all checks from the project folder:
