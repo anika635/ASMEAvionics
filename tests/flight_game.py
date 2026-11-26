@@ -37,7 +37,6 @@ import os
 import sys
 import threading
 import time
-from datetime import datetime
 
 # Allow `python tests/flight_game.py` to find the project modules
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -46,11 +45,13 @@ if PROJECT_ROOT not in sys.path:
 
 from pymavlink import mavutil  # noqa: E402
 
+from build_entry import build_entry  # noqa: E402
 from calculate_bearing import calculate_bearing  # noqa: E402
 from connect_gps import connect_gps  # noqa: E402
 from get_current_location import get_current_location  # noqa: E402
 from haversine_distance import haversine_distance  # noqa: E402
 from location_logger import init_output_file, save_launch_position, save_location  # noqa: E402
+from relative_offset import relative_offset  # noqa: E402
 from set_origin import set_origin  # noqa: E402
 from should_save import should_save  # noqa: E402
 from wait_for_fix import wait_for_fix  # noqa: E402
@@ -144,21 +145,6 @@ class SimDrone:
 # --------------------------------------------------------------------------
 # Logger side (what main() will do on the real drone)
 # --------------------------------------------------------------------------
-
-def build_entry(origin, current):
-    """Stand-in for the planned build_entry(); not written in the project yet."""
-    distance = haversine_distance(origin, current)
-    bearing = calculate_bearing(origin, current)
-    return {
-        "timestamp": datetime.now().isoformat(timespec="seconds"),
-        "latitude": round(current[0], 7),
-        "longitude": round(current[1], 7),
-        "distance_m": round(distance, 1),
-        "bearing_deg": round(bearing, 1),
-        "north_m": round(distance * math.cos(math.radians(bearing)), 1),
-        "east_m": round(distance * math.sin(math.radians(bearing)), 1),
-    }
-
 
 class FlightGame:
     def __init__(self, port=DEFAULT_PORT, home=DEFAULT_HOME, output_dir=OUTPUT_DIR,
@@ -285,9 +271,7 @@ class FlightGame:
 
     def offset_m(self, point):
         """(north, east) meters of point from the launch position."""
-        d = haversine_distance(self.origin, point)
-        b = math.radians(calculate_bearing(self.origin, point))
-        return d * math.cos(b), d * math.sin(b)
+        return relative_offset(self.origin, point)
 
     def draw_map(self, cols=31, rows=15):
         pts = [(0.0, 0.0)] + [self.offset_m(p) for p in self.trail[-400:]]
