@@ -229,6 +229,49 @@ class RunTests(MainTestCase):
         self.assertAlmostEqual(float(rows[1]["distance_m"]), 40, delta=0.05)  # same origin
         self.assertEqual(len(read_rows(self.launch)), 1)  # no second launch row
 
+    # ERROR POINT: after reconnecting, the last saved point must be kept.
+    # A point 10 m from it must NOT be saved (it would be if last_saved
+    # were reset to None by the reconnect).
+    @patch("main.request_position_stream")
+    @patch("main.connect_gps")
+    def test_reconnect_keeps_last_saved_point(self, connect, request_stream):
+        self.start_log()
+        gps1 = gps_reporting(O, OSError("device disconnected"))
+        connect.return_value = gps_reporting(north_of(O, 10))
+
+        quietly(main.run, gps1, O, self.args, max_readings=3)
+
+        self.assertEqual(len(read_rows(self.out)), 1)
+
+    # ERROR POINT: locations.txt is locked (open in Excel, OneDrive syncing,
+    # disk full). That is NOT a GPS problem: the GPS link must be left
+    # alone, the user told the real cause, and the save retried on the
+    # next reading.
+    @patch("main.connect_gps")
+    def test_locked_log_file_does_not_reconnect_gps(self, connect):
+        self.start_log()
+        gps = gps_reporting(O, north_of(O, 5))
+        real_save = main.save_location
+        attempts = []
+
+        def locked_once(entry, path):
+            attempts.append(entry)
+            if len(attempts) == 1:
+                raise PermissionError(13, "Permission denied", path)
+            real_save(entry, path)
+
+        with patch("main.save_location", side_effect=locked_once):
+            code, printed = quietly(main.run, gps, O, self.args, max_readings=2)
+
+        self.assertEqual(code, 0)
+        connect.assert_not_called()
+        gps.close.assert_called_once()  # only the final close when run ends
+        self.assertNotIn("GPS link lost", printed)
+        self.assertIn("Could not write", printed)
+        self.assertIn("open in another program", printed)
+        self.assertEqual(len(attempts), 2)  # retried on the next reading
+        self.assertEqual(len(read_rows(self.out)), 1)
+
     # ERROR POINT: Ctrl+C mid-flight closes the port it is currently using
     def test_run_ctrl_c_closes_port(self):
         self.start_log()
@@ -250,6 +293,16 @@ class MainEntryTests(MainTestCase):
 
         self.assertEqual(code, 1)
         self.assertIn("Could not connect to GPS on COM99", printed)
+
+    # ERROR POINT: Ctrl+C while still connecting (wrong COM port, waiting
+    # up to 10 s for a heartbeat). Should stop quietly, not show a traceback.
+    @patch("main.connect_gps", side_effect=KeyboardInterrupt)
+    def test_main_ctrl_c_while_connecting_exits_0(self, connect):
+        code, printed = quietly(main.main, ["--out", self.out, "--launch-file", self.launch])
+
+        self.assertEqual(code, 0)
+        self.assertIn("Stopped.", printed)
+        self.assertFalse(os.path.exists(self.launch))
 
     # ERROR POINT: GPS never locks (Review Focus 5)
     @patch("main.wait_for_fix", return_value=None)

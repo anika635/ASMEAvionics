@@ -73,6 +73,12 @@ class BuildEntryErrorPoints(unittest.TestCase):
         self.assertEqual(str(e["north_m"]), "0.0")
         self.assertAlmostEqual(e["east_m"], -111.19, delta=0.01)
 
+    # ERROR POINT: a point a hair west of due north has a bearing like
+    # 359.997, which rounds to 360.0. Bearings must stay in 0-359.99.
+    def test_bearing_just_west_of_north_is_not_360(self):
+        e = build_entry(O, (33.7871, -84.26950005), "t")
+        self.assertEqual(e["bearing_deg"], 0.0)
+
     # ERROR POINT: no GPS fix
     def test_no_fix_returns_none(self):
         self.assertIsNone(build_entry(O, None))

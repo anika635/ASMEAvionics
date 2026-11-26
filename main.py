@@ -74,8 +74,19 @@ def log_step(gps, origin, last_saved, locations_path, threshold):
         return current, last_saved, None
 
     entry = build_entry(origin, current)
-    save_location(entry, locations_path)
+    try:
+        save_location(entry, locations_path)
+    except OSError as e:
+        # Kept separate from GPS errors: a locked file is not a dropped link
+        raise LogFileError(locations_path, e) from e
     return current, current, entry
+
+
+class LogFileError(Exception):
+    """The entries file couldn't be written (locked, read-only, disk full)."""
+
+    def __init__(self, path, error):
+        super().__init__(f"Could not write {path}: {error} (is it open in another program?)")
 
 
 def format_status(current, origin, saves):
@@ -112,6 +123,10 @@ def run(gps, origin, args, max_readings=None):
                 current, last_saved, entry = log_step(
                     gps, origin, last_saved, args.out, args.threshold
                 )
+            except LogFileError as e:
+                # last_saved is unchanged, so the next reading retries the save
+                print(f"\n{e}")
+                continue
             except OSError:
                 print("\nGPS link lost, reconnecting...")
                 gps = _reconnect(gps, args)
@@ -138,15 +153,16 @@ def run(gps, origin, args, max_readings=None):
 def main(argv=None):
     args = parse_args(argv)
 
-    print(f"Connecting to GPS on {args.port}...")
-    gps = connect_gps(args.port, args.baud)
-    if gps is None:
-        print(f"Could not connect to GPS on {args.port}")
-        return 1
-
-    request_position_stream(gps)
-
+    gps = None
     try:
+        print(f"Connecting to GPS on {args.port}...")
+        gps = connect_gps(args.port, args.baud)
+        if gps is None:
+            print(f"Could not connect to GPS on {args.port}")
+            return 1
+
+        request_position_stream(gps)
+
         origin = start_flight(gps, args.launch_file, args.out)
         if origin is None:
             print("No GPS fix, nothing logged")

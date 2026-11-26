@@ -58,6 +58,14 @@ class RequestPositionStreamErrorPoints(unittest.TestCase):
 
         self.assertEqual(decode(wire)[0].param2, 200000)
 
+    # ERROR POINT: bad rate (0 would divide by zero, negative makes no sense).
+    # Nothing is sent and it reports failure instead of crashing.
+    def test_zero_or_negative_rate_returns_false_and_sends_nothing(self):
+        for rate in (0, -5):
+            gps, wire = recording_gps()
+            self.assertFalse(request_position_stream(gps, rate_hz=rate), rate)
+            self.assertEqual(decode(wire), [], rate)
+
     # ERROR POINT: connect_gps() failed
     def test_none_connection(self):
         self.assertFalse(request_position_stream(None))

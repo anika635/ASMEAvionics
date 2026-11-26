@@ -33,7 +33,8 @@ def build_entry(origin, current, timestamp=None):
         "latitude": round(current[0], 7),
         "longitude": round(current[1], 7),
         "distance_m": _round2(haversine_distance(origin, current)),
-        "bearing_deg": _round2(calculate_bearing(origin, current)),
+        # % 360: a bearing of 359.995+ rounds to 360.0, which means 0.0
+        "bearing_deg": _round2(calculate_bearing(origin, current)) % 360,
         "north_m": _round2(north),
         "east_m": _round2(east),
     }

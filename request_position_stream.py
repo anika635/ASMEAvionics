@@ -14,10 +14,11 @@ def request_position_stream(gps, rate_hz=5):
     rate_hz: how many position messages per second to ask for
 
     Returns:
-        True if the request was sent
-        False if gps is None or the link failed while sending
+        True if the request was handed to the link (pymavlink doesn't
+        report most send failures, so this isn't proof the Cube got it)
+        False if gps is None, rate_hz isn't positive, or sending raised
     """
-    if gps is None:
+    if gps is None or rate_hz <= 0:
         return False
 
     interval_us = int(1_000_000 / rate_hz)
