@@ -75,3 +75,7 @@ Or watch it fly a preset route by itself:
 The game saves an entry every 10 m so saves show up quickly; the real program saves every 100 feet. Use --save-every 30.48 to fly the game with the real distance, or --port 14570 if the default port is busy.
 
 
+TO BE IMPLEMENTED:
+- Delete flight data from file before every flight
+
+
